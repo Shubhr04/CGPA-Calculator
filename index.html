@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CGPA and Attendance Calculator</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: auto; padding: 1rem; }
+  section { border: 1px solid #8886; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+  input, select, button { font: inherit; padding: .35rem; }
+  input { width: 6rem; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; margin-bottom: .5rem; }
+  output { display: block; font-weight: 600; margin-top: .75rem; }
+</style>
+</head>
+<body>
+<h1>CGPA and Attendance</h1>
+
+<section>
+  <h2>CGPA (10-point scale)</h2>
+  <div id="rows"></div>
+  <button type="button" id="add">Add subject</button>
+  <p>Earlier semesters (optional)</p>
+  <div class="row">
+    <label>CGPA<br><input id="prevCgpa" type="number" min="0" max="10" step="0.01"></label>
+    <label>Total credits<br><input id="prevCredits" type="number" min="0" step="0.5"></label>
+  </div>
+  <output id="gpaOut" aria-live="polite"></output>
+</section>
+
+<section>
+  <h2>Attendance</h2>
+  <div class="row">
+    <label>Attended<br><input id="attended" type="number" min="0"></label>
+    <label>Held<br><input id="total" type="number" min="1"></label>
+    <label>Target %<br><input id="target" type="number" min="1" max="99" value="75"></label>
+  </div>
+  <output id="attOut" aria-live="polite"></output>
+</section>
+
+<template id="row">
+  <div class="row subject">
+    <label>Credits<br><input class="credits" type="number" min="0.5" step="0.5"></label>
+    <label>Grade points<br><select class="points">
+      <option>10</option><option>9</option><option>8</option><option>7</option>
+      <option>6</option><option>5</option><option>0</option>
+    </select></label>
+    <button type="button" class="remove">Remove</button>
+  </div>
+</template>
+
+<script src="logic.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const addRow = () => $("rows").append($("row").content.cloneNode(true));
+
+function update() {
+  const rows = [...document.querySelectorAll(".subject")]
+    .map((el) => ({
+      credits: Number(el.querySelector(".credits").value),
+      points: Number(el.querySelector(".points").value),
+    }))
+    .filter((r) => r.credits > 0);
+
+  const prevCgpa = Number($("prevCgpa").value);
+  const prevCredits = Number($("prevCredits").value);
+  if (prevCgpa < 0 || prevCgpa > 10 || prevCredits < 0) {
+    $("gpaOut").textContent = "Check the earlier CGPA (0 to 10) and credits.";
+  } else {
+    const g = cgpa(rows, prevCgpa, $("prevCgpa").value === "" ? 0 : prevCredits);
+    $("gpaOut").textContent = g.cgpa === null ? "Enter subject credits."
+      : (g.sgpa === null ? "" : `SGPA ${g.sgpa.toFixed(2)} · `) + `CGPA ${g.cgpa.toFixed(2)}`;
+  }
+
+  const [a, t, p] = ["attended", "total", "target"].map((id) => Number($(id).value));
+  const valid = $("attended").value !== "" && Number.isInteger(a) && Number.isInteger(t) &&
+    Number.isInteger(p) && a >= 0 && t > 0 && a <= t && p >= 1 && p <= 99;
+  if (!valid) {
+    $("attOut").textContent = "Enter whole numbers: attended ≤ held, target 1 to 99.";
+    return;
+  }
+  const r = attendance(a, t, p);
+  $("attOut").textContent = `${r.percent.toFixed(2)}% · ` + (r.need
+    ? `attend the next ${r.need} classes to reach ${p}%.`
+    : `you can miss ${r.canMiss} classes and stay at or above ${p}%.`);
+}
+
+$("add").onclick = () => { addRow(); update(); };
+$("rows").onclick = (e) => {
+  if (e.target.classList.contains("remove")) { e.target.closest(".subject").remove(); update(); }
+};
+document.addEventListener("input", update);
+addRow();
+update();
+</script>
+</body>
+</html>
